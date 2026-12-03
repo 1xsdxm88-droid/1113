@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REACTION RANGE 3D</title>
+<style>
+:root{--cyan:#74f4ed;--gold:#ffcc83;--muted:#8fa9b8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071019;color:#eaf7fb;font-family:Inter,"Microsoft YaHei",system-ui,sans-serif}
+#view{position:fixed;inset:0}canvas{display:block}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,#02070b99 100%)}
+header{position:fixed;left:24px;right:24px;top:18px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.logo{font-size:12px;font-weight:900;letter-spacing:.2em;color:var(--cyan);text-shadow:0 0 18px #42e6df66}.logo span{color:#f3fbff}
+.sub{font-size:10px;letter-spacing:.13em;color:#91a8b8;margin-top:5px}
+.pill{border:1px solid #73e9e55a;background:#071820bb;padding:8px 12px;border-radius:30px;font-size:10px;letter-spacing:.12em;color:var(--cyan);backdrop-filter:blur(12px)}
+#hud{position:fixed;top:76px;left:24px;display:flex;gap:9px;pointer-events:none}
+.metric{min-width:94px;padding:9px 12px;border:1px solid #b1d9e21e;border-radius:11px;background:#06131bbd;backdrop-filter:blur(12px)}
+.metric small{display:block;font-size:9px;letter-spacing:.14em;color:#8fa9b8}.metric b{display:block;font-size:21px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+#rightHud{position:fixed;top:76px;right:24px;text-align:right;pointer-events:none}.rightline{font-size:11px;color:#c8d9e1;margin-bottom:7px}.rightline b{color:var(--cyan)}
+#cross{position:fixed;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 3px #061018)}
+#cross:before,#cross:after{content:"";position:absolute;background:#e8ffff;opacity:.9}
+#cross:before{width:1px;height:24px;left:12px;top:1px}#cross:after{height:1px;width:24px;top:12px;left:1px}
+#cross i{position:absolute;width:3px;height:3px;border-radius:50%;background:var(--cyan);left:11px;top:11px}
+#bottom{position:fixed;bottom:22px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+.hint{font-size:10px;line-height:1.8;color:#9db2bd;text-shadow:0 1px 4px #000}
+#weaponLabel{text-align:right;color:#d9e9ee;font-size:11px;letter-spacing:.12em}#weaponLabel span{display:block;color:#7993a1;font-size:9px;margin-top:5px}
+#panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,#030a10b8,#07131acc);backdrop-filter:blur(8px);padding:18px}
+.card{width:min(480px,94vw);padding:28px;border:1px solid #7ce8e04a;border-radius:20px;background:linear-gradient(145deg,#142633f2,#07131bf5);box-shadow:0 24px 90px #0009}
+.kicker{font-size:10px;letter-spacing:.22em;color:var(--cyan);font-weight:900}
+h1{font-size:34px;line-height:1.05;margin:12px 0 9px;letter-spacing:-.04em}
+.desc{font-size:12px;color:#a7bbc6;line-height:1.8;margin:0 0 18px}
+.row{display:flex;gap:10px;margin:12px 0}.field{flex:1}.field label{display:block;color:#8fa9b8;font-size:10px;margin-bottom:7px}
+select{width:100%;background:#081720;color:#e9f6fa;border:1px solid #375464;border-radius:9px;padding:11px;font:inherit;font-size:12px}
+button{border:0;border-radius:10px;padding:13px 16px;font:inherit;font-size:12px;font-weight:900;cursor:pointer}
+.primary{width:100%;background:linear-gradient(100deg,#73f0e7,#b4fff1);color:#052326;margin-top:8px;box-shadow:0 6px 24px #55e6da2a}
+.secondary{background:#1b3442;color:#dff3f5;border:1px solid #456170}
+.tiny{font-size:10px;color:#7e98a7;line-height:1.7;margin-top:14px}
+#toast{position:fixed;top:24%;left:50%;transform:translateX(-50%);font-size:12px;letter-spacing:.12em;color:#dff;background:#06232bd9;border:1px solid #68e9e766;border-radius:30px;padding:9px 16px;opacity:0;transition:opacity .12s;pointer-events:none}
+#hitmarker{position:fixed;left:50%;top:50%;width:38px;height:38px;transform:translate(-50%,-50%) rotate(45deg);opacity:0;pointer-events:none}
+#hitmarker:before,#hitmarker:after{content:"";position:absolute;background:var(--gold);box-shadow:0 0 10px #ffc66b}
+#hitmarker:before{width:2px;height:38px;left:18px}#hitmarker:after{height:2px;width:38px;top:18px}
+@media(max-width:600px){header{left:13px;right:13px;top:12px}#hud{left:13px;top:65px;gap:5px}.metric{min-width:70px;padding:7px 8px}.metric b{font-size:17px}#rightHud{right:13px;top:65px}#bottom{left:13px;right:13px;bottom:12px}.hint{font-size:9px}}
+</style>
+</head>
+<body>
+<div id="view"></div><div id="vignette"></div>
+<header><div><div class="logo">REACTION <span>RANGE / 3D</span></div><div class="sub">SPATIAL AIM & REFLEX SIMULATOR</div></div><div class="pill">● WEBGL TRAINING</div></header>
+<div id="hud">
+ <div class="metric"><small>SCORE</small><b id="score">0000</b></div>
+ <div class="metric"><small>HIT RATE</small><b id="acc">—</b></div>
+ <div class="metric"><small>AVG. REACTION</small><b id="avg">—</b></div>
+</div>
+<div id="rightHud"><div class="rightline">STAGE <b id="stage">01 / 05</b></div><div class="rightline">TARGETS <b id="left">10</b></div><div class="rightline">COMBO <b id="combo">×0</b></div></div>
+<div id="cross"><i></i></div><div id="hitmarker"></div><div id="toast"></div>
+<div id="bottom"><div class="hint">W A S D　移动视角<br>鼠标　瞄准　·　左键　射击<br>ESC　释放鼠标</div><div id="weaponLabel">PRECISION SIDEARM<span>TRAINING SIMULATOR · NON-REALISTIC</span></div></div>
+<div id="panel"><div class="card" id="menu">
+ <div class="kicker">IMMERSIVE 3D TRAINING</div><h1>反应力训练场<br>进入 3D 靶场</h1>
+ <p class="desc">真正的实时 3D 场景。使用鼠标环视、移动准星，击中空间中悬浮的能量球。球体有体积、反射、高光与动态光效。</p>
+ <div class="row"><div class="field"><label>难度</label><select id="difficulty"><option value="easy">新手 · 宽容窗口</option><option value="normal" selected>标准 · 平衡训练</option><option value="hard">进阶 · 快速目标</option><option value="expert">专家 · 极限反应</option></select></div><div class="field"><label>关卡</label><select id="level"><option value="1">01 · 静态球靶</option><option value="2">02 · 闪现球靶</option><option value="3">03 · 横移球靶</option><option value="4">04 · 多目标连击</option><option value="5">05 · 极限反应</option></select></div></div>
+ <button class="primary" id="start">进入靶场 / START</button>
+ <div class="tiny">建议使用电脑和鼠标体验。首次开始会请求鼠标锁定；点击画面即可重新锁定。需联网加载 Three.js 图形引擎。</div>
+ </div><div class="card" id="result" style="display:none;text-align:center">
+ <div class="kicker">SESSION COMPLETE</div><h1>训练完成</h1><div style="font-size:48px;font-weight:900;color:var(--cyan);margin:16px" id="final">0</div>
+ <p class="desc" id="summary"></p><button class="primary" id="retry">再挑战一次</button><button class="secondary" style="width:100%;margin-top:9px" id="back">返回设置</button>
+ </div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x08131c);scene.fog=new THREE.FogExp2(0x08131c,.035);
+const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.1,120);camera.position.set(0,1.65,7);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;$('view').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xa8d8e9,0x17202b,1.65));
+const key=new THREE.DirectionalLight(0xe5f7ff,2.4);key.position.set(-5,9,6);key.castShadow=true;scene.add(key);
+const cyanLight=new THREE.PointLight(0x38dce5,18,18);cyanLight.position.set(0,4,-7);scene.add(cyanLight);
+const goldLight=new THREE.PointLight(0xffa95e,9,14);goldLight.position.set(6,2,-4);scene.add(goldLight);
+const mat=(color,metalness=0,roughness=.6)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),mat(0x182934,.35,.72));floor.rotation.x=-Math.PI/2;floor.position.y=0;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(60,60,0x2b6771,0x1a3944);grid.position.y=.012;scene.add(grid);
+function box(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+const wallMat=mat(0x1a303c,.55,.48),trim=mat(0x4e8990,.65,.28);
+box(34,8,.5,0,4,-13,wallMat);box(.5,8,28,-17,4,0,wallMat);box(.5,8,28,17,4,0,wallMat);
+for(let x=-15;x<=15;x+=5){box(.08,7,.12,x,4,-12.7,trim);box(.12,8,.12,x,4,-12.7,trim)}
+for(let z=-10;z<=5;z+=5){box(.55,.08,.55,-16.7,4,z,trim);box(.55,.08,.55,16.7,4,z,trim)}
+// ceiling light strips and architectural ribs
+for(let x=-12;x<=12;x+=6){const strip=new THREE.Mesh(new THREE.BoxGeometry(3.5,.07,.22),new THREE.MeshBasicMaterial({color:0x78dfe6}));strip.position.set(x,7.6,-5);scene.add(strip);const l=new THREE.PointLight(0x5bdce7,5,10);l.position.set(x,7,-5);scene.add(l)}
+// distant luminous panels
+for(let x=-12;x<=12;x+=4){box(2.2,2.2,.08,x,3.4,-12.68,mat(0x213c49,.5,.4));box(1.9,.045,.1,x,4.4,-12.6,trim)}
+// procedural sidearm model attached to camera
+const gun=new THREE.Group();camera.add(gun);gun.position.set(.38,-.34,-.72);gun.rotation.set(-.05,-.08,0);
+const gunMetal=mat(0x586773,.82,.24),darkMetal=mat(0x1c2932,.72,.3),gripMat=mat(0x263c45,.15,.85),accent=new THREE.MeshStandardMaterial({color:0x63e1dc,emissive:0x147e80,emissiveIntensity:1.1,metalness:.5,roughness:.25});
+function gunBox(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;gun.add(o);return o}
+gunBox(.18,.18,.48,0,.02,-.06,gunMetal);gunBox(.15,.045,.4,0,.12,-.08,darkMetal);gunBox(.12,.12,.24,0,-.12,.09,gripMat).rotation.x=-.2;
+gunBox(.105,.04,.25,0,-.16,.09,darkMetal);gunBox(.09,.07,.13,0,-.02,-.38,darkMetal);
+const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.28,16),gunMetal);barrel.rotation.x=Math.PI/2;barrel.position.set(0,.02,-.4);gun.add(barrel);
+gunBox(.13,.025,.035,0,.125,-.1,accent);
+const muzzle=new THREE.PointLight(0xffc078,0,4);muzzle.position.set(0,.03,-.58);gun.add(muzzle);
+const flashMesh=new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),new THREE.MeshBasicMaterial({color:0xffe0a0}));flashMesh.position.copy(muzzle.position);flashMesh.visible=false;gun.add(flashMesh);
+const targetGroup=new THREE.Group();scene.add(targetGroup);const targets=[];const raycaster=new THREE.Raycaster();raycaster.far=60;
+const sphereGeo=new THREE.SphereGeometry(1,48,32);
+function makeBall(){
+ const group=new THREE.Group();
+ const shell=new THREE.Mesh(sphereGeo,new THREE.MeshPhysicalMaterial({color:0x23d9e8,metalness:.25,roughness:.13,clearcoat:1,clearcoatRoughness:.06,emissive:0x063c53,emissiveIntensity:.7}));
+ shell.castShadow=true;group.add(shell);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.16,.025,10,80),new THREE.MeshBasicMaterial({color:0x9bfbff,transparent:true,opacity:.8}));group.add(ring);
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(1.28,24,16),new THREE.MeshBasicMaterial({color:0x35dbe8,transparent:true,opacity:.07,side:THREE.BackSide}));group.add(halo);
+ const light=new THREE.PointLight(0x38eaff,2.2,5);group.add(light);
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.22,24,16),new THREE.MeshBasicMaterial({color:0xe9ffff,transparent:true,opacity:.9}));core.position.set(-.22,.27,.8);group.add(core);
+ targetGroup.add(group);return {group,shell,ring,halo,light,core,alive:true,spawn:performance.now(),phase:Math.random()*6.28,base:new THREE.Vector3(),speed:0,life:0};
+}
+const sparkGroup=new THREE.Group();scene.add(sparkGroup);const sparks=[];
+function burst(pos){for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025+Math.random()*.025,8,8),new THREE.MeshBasicMaterial({color:i%3?0x6df5ed:0xffc57a}));m.position.copy(pos);sparkGroup.add(m);sparks.push({m,v:new THREE.Vector3((Math.random()-.5)*4,Math.random()*3,(Math.random()-.5)*4),life:.45})}}
+let running=false,score=0,shots=0,hits=0,combo=0,remaining=10,level=1,diff='normal',times=[],spawnClock=0,last=performance.now(),elapsed=0,mouseLocked=false,vel=new THREE.Vector3(),move=new THREE.Vector3(),yaw=0,pitch=0,recoil=0,shotCooldown=0;
+const cfg={easy:{radius:.62,life:2.4,interval:.85},normal:{radius:.48,life:1.8,interval:.7},hard:{radius:.37,life:1.25,interval:.54},expert:{radius:.29,life:.9,interval:.42}};
+const keys={};
+function updateHud(){$('score').textContent=String(score).padStart(4,'0');$('acc').textContent=shots?Math.round(hits/shots*100)+'%':'—';$('avg').textContent=times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length)+'ms':'—';$('left').textContent=remaining;$('combo').textContent='×'+combo;$('stage').textContent=String(level).padStart(2,'0')+' / 05'}
+function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.opacity=0,650)}
+function spawn(){
+ if(!running||remaining<=0)return;
+ const c=cfg[diff],t=makeBall();const r=c.radius*(level===5?.78:level===1?1.16:1);
+ t.group.scale.setScalar(r);t.base.set((Math.random()-.5)*11,1.4+Math.random()*4.2,-3.5-Math.random()*8);t.group.position.copy(t.base);t.life=c.life*(level===2?.68:level===5?.72:1);t.speed=level>=3?(.7+Math.random()*1.1):0;t.phase=Math.random()*6.28;t.spawn=performance.now();targets.push(t);
+}
+function removeTarget(t){t.alive=false;targetGroup.remove(t.group);const i=targets.indexOf(t);if(i>=0)targets.splice(i,1)}
+function shoot(){
+ if(!running||shotCooldown>0)return;shotCooldown=.12;shots++;raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hitsList=raycaster.intersectObjects(targetGroup.children,true);
+ if(hitsList.length){let obj=hitsList[0].object;while(obj.parent&&obj.parent!==targetGroup)obj=obj.parent;const t=targets.find(a=>a.group===obj);if(t){const rt=performance.now()-t.spawn;hits++;combo++;times.push(rt);const pts=Math.max(60,Math.round(650-rt*.65))+combo*12;score+=pts;remaining--;burst(t.group.position.clone());removeTarget(t);$('hitmarker').style.opacity=1;setTimeout(()=>$('hitmarker').style.opacity=0,100);toast(`DIRECT HIT  +${pts}  ·  ${Math.round(rt)}ms`);}}
+ else{combo=0;score=Math.max(0,score-20);toast('MISS  −20')}
+ recoil=1;muzzle.intensity=10;flashMesh.visible=true;setTimeout(()=>{muzzle.intensity=0;flashMesh.visible=false},55);updateHud();
+ if(remaining<=0)finish();
+}
+function finish(){running=false;document.exitPointerLock?.();$('panel').style.display='flex';$('menu').style.display='none';$('result').style.display='block';const avg=times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):0;$('final').textContent=score+' PTS';$('summary').textContent=`命中 ${hits} / ${shots} · 命中率 ${shots?Math.round(hits/shots*100):0}% · 平均反应 ${avg}ms。${avg&&avg<300?'反应迅捷，表现出色。':avg&&avg<450?'稳定发挥，继续挑战更高难度。':'多练习视觉锁定与预判，提升反应速度。'}`}
+function start(){level=+$('level').value;diff=$('difficulty').value;score=shots=hits=combo=0;remaining=level===4?15:10;times=[];targets.slice().forEach(removeTarget);sparks.splice(0).forEach(s=>sparkGroup.remove(s.m));elapsed=0;spawnClock=0;running=true;updateHud();$('panel').style.display='none';camera.position.set(0,1.65,7);yaw=0;pitch=0;camera.rotation.set(0,0,0);document.body.requestPointerLock?.()}
+function back(){running=false;document.exitPointerLock?.();$('panel').style.display='flex';$('menu').style.display='block';$('result').style.display='none'}
+$('start').onclick=start;$('retry').onclick=start;$('back').onclick=back;
+document.addEventListener('pointerlockchange',()=>{mouseLocked=document.pointerLockElement===document.body;if(running&&!mouseLocked)toast('点击画面重新锁定鼠标')});
+document.addEventListener('mousemove',e=>{if(!running||!mouseLocked)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.05,Math.min(1.05,pitch));camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0)});
+document.addEventListener('mousedown',e=>{if(e.button===0){if(running&&!mouseLocked){document.body.requestPointerLock?.();return}if(running)shoot()}});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape')document.exitPointerLock?.()});document.addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(running&&!mouseLocked)document.body.requestPointerLock?.()});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
+const clock=new THREE.Clock();
+function animate(now){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);shotCooldown=Math.max(0,shotCooldown-dt);recoil=Math.max(0,recoil-dt*6);
+ if(running){
+  elapsed+=dt;spawnClock+=dt;const interval=cfg[diff].interval*(level===4?.82:1);
+  if(spawnClock>=interval&&remaining>targets.length){spawnClock=0;spawn()}
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));move.set(0,0,0);
+  if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+  if(move.lengthSq()>0){move.normalize().multiplyScalar(5.2*dt);camera.position.add(move);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-13,13);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10,8)}
+  camera.position.y=1.65+Math.sin(elapsed*8)*.018*(move.lengthSq()?1:0);
+  for(const t of [...targets]){const age=(now-t.spawn)/1000;if(t.speed){t.group.position.x=t.base.x+Math.sin(age*2.1+t.phase)*2.2;t.group.position.y=t.base.y+Math.sin(age*1.5+t.phase)*.55}t.group.rotation.y+=dt*.65;t.ring.rotation.z-=dt*.9;const pulse=1+Math.sin(now*.004+t.phase)*.035;t.halo.scale.setScalar(pulse);if(age>t.life){removeTarget(t);remaining--;combo=0;updateHud();toast('TARGET LOST');if(remaining<=0)finish()}}
+  }
+  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.life-=dt;s.m.position.addScaledVector(s.v,dt);s.v.y-=5*dt;s.m.scale.multiplyScalar(.96);if(s.life<=0){sparkGroup.remove(s.m);sparks.splice(i,1)}}
+  gun.position.y=-.34+Math.sin(now*.004)*.004;gun.position.x=.38+Math.sin(now*.003)*.003;gun.rotation.x=-.05+recoil*.09;gun.rotation.z=recoil*.025;
+ }
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);updateHud();
+</script>
+</body></html>
